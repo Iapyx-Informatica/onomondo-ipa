@@ -31,10 +31,10 @@ All four configurations build with **zero compiler warnings** and pass:
 
 | Configuration              | Tests |
 |----------------------------|-------|
-| default                    | 17/17 |
-| `-DESIPA_BINDING_JSON=OFF` | 17/17 |
-| `-DESIPA_BINDING_ASN1=OFF` | 17/17 |
-| `-DIOT_EUICC_EMULATION=ON` | 18/18 |
+| default                    | 22/22 |
+| `-DESIPA_BINDING_JSON=OFF` | 22/22 |
+| `-DESIPA_BINDING_ASN1=OFF` | 22/22 |
+| `-DIOT_EUICC_EMULATION=ON` | 23/23 |
 
 The emulation build adds `euicc_emu_test`, which drives the IoT eUICC emulation
 paths through the real stack against the fake eUICC in `tests/stubs`. That stub
@@ -46,7 +46,7 @@ the same function.
 ## Verification
 
 - [x] `cmake -S . -B build` configures and generates libasn via asn1c
-- [x] `cmake --build build` succeeds, 22 targets, no warnings
+- [x] `cmake --build build` succeeds, 21 targets (22 with the emulation), no warnings
 - [x] `ctest` passes in all four configurations above
 - [x] `ipa -h` prints usage
 - [x] Interop against a production eIM (GetEimPackage → AuthenticateClient →

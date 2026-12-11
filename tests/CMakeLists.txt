@@ -3,6 +3,12 @@
 
 enable_testing()
 
+# The tests check everything with assert(), so they must keep it whatever the build type: Release and
+# RelWithDebInfo define NDEBUG, which would leave the tests checking nothing and then dereferencing the results
+# they no longer checked.  The option comes after CMAKE_C_FLAGS_<CONFIG> on the command line, so it wins over the
+# -DNDEBUG in there.  Only the test programs are affected; libipa is built as the build type says.
+add_compile_options(-UNDEBUG)
+
 add_subdirectory(activation_code)
 add_subdirectory(utils)
 add_subdirectory(bpp_segments)

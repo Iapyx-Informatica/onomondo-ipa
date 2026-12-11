@@ -1,0 +1,92 @@
+# Copyright (c) 2026 Onomondo ApS & sysmocom - s.f.m.c. GmbH & Iapyx Informatica Ltda. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Builds the IPA and runs its test suite on Ubuntu, once per build configuration that changes what is compiled.
+# The first four rows are the test matrix of MIGRATION_STATUS.md; "release" is the optimised build a product ships
+# (NDEBUG, so libipa runs without its asserts); "debug" is the development build of the README (AddressSanitizer,
+# decoded ASN.1 output, heap accounting) with the emulation in, so every optional code path is also run under the
+# sanitizer.
+#
+# The tree builds without compiler warnings, and a build that warns fails here: the check reads the build log
+# rather than passing -Werror, so a warning is reported together with every other one instead of stopping the
+# build at the first.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: default
+            flags: ""
+          - name: asn1-binding-only
+            flags: -DESIPA_BINDING_JSON=OFF
+          - name: json-binding-only
+            flags: -DESIPA_BINDING_ASN1=OFF
+          - name: euicc-emulation
+            flags: -DIOT_EUICC_EMULATION=ON
+          - name: release
+            flags: -DCMAKE_BUILD_TYPE=Release
+          - name: debug
+            flags: -DENABLE_SANITIZE=ON -DSHOW_ASN_OUTPUT=ON -DMEM_EMIT_DEBUG=ON -DIOT_EUICC_EMULATION=ON
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config asn1c \
+            libcurl4-openssl-dev libssl-dev libpcsclite-dev libjansson-dev
+
+      - name: Configure
+        run: cmake -S . -B build ${{ matrix.flags }}
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)" 2>&1 | tee build.log
+
+      - name: Check for compiler warnings
+        run: |
+          if grep -n 'warning:' build.log; then
+            echo "::error::the build produced compiler warnings (listed above)"
+            exit 1
+          fi
+
+      - name: Test
+        working-directory: build
+        run: ctest --output-on-failure --parallel "$(nproc)"
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-${{ matrix.name }}
+          path: |
+            build.log
+            build/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+
+      - name: Upload ipa binary
+        if: matrix.name == 'default'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa-ubuntu-24.04-x86_64
+          path: build/src/ipa/ipa
